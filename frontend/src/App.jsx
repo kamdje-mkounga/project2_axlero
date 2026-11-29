@@ -24,6 +24,49 @@ import AdminDashboard from './components/admin/AdminDashboard'
 import AdminUsers from './components/admin/AdminUsers'
 import AdminProducts from './components/admin/AdminProducts'
 
+const DEFAULT_PRODUCT_IMAGE =
+  'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500'
+
+const API_BASE =
+  (import.meta.env?.VITE_API_URL || '').replace(/\/+$/, '') ||
+  'http://localhost:5000'
+
+async function apiFetch(path, options = {}) {
+  try {
+    const res = await fetch(path, options)
+    // If hitting a static frontend server on /api/* that returns HTML 404, try API_BASE
+    const contentType = res.headers.get('content-type') || ''
+    if (res.status === 404 && contentType.includes('text/html') && path.startsWith('/api')) {
+      return await fetch(`${API_BASE}${path}`, options)
+    }
+    return res
+  } catch {
+    return await fetch(`${API_BASE}${path}`, options)
+  }
+}
+
+function resolveImageSrc(src) {
+  if (!src || typeof src !== 'string') return DEFAULT_PRODUCT_IMAGE
+  const trimmed = src.trim()
+  if (!trimmed) return DEFAULT_PRODUCT_IMAGE
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('blob:')
+  ) {
+    return trimmed
+  }
+  const normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+  return `${API_BASE}${normalizedPath}`
+}
+
+function handleImageError(e) {
+  if (e.currentTarget.dataset.fallbackApplied) return
+  e.currentTarget.dataset.fallbackApplied = 'true'
+  e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
+}
+
 // Initial mock products for the consumer catalog
 const INITIAL_PRODUCTS = [
   {
@@ -123,7 +166,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.7,
     image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500',
-    description: 'Track your daily activity, heart rate, sleep, and fitness goals with a sleek smartwatch.'
+    description: 'Track your daily activity, heart rate, sleep, and fitness goals with a sleek smartwatch.',
   },
   {
     id: 10,
@@ -134,7 +177,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.5,
     image: 'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=500',
-    description: 'Compact wireless speaker with powerful sound and long-lasting battery.'
+    description: 'Compact wireless speaker with powerful sound and long-lasting battery.',
   },
   {
     id: 11,
@@ -145,7 +188,7 @@ const INITIAL_PRODUCTS = [
     status: 'Low Stock',
     rating: 4.6,
     image: 'https://images.unsplash.com/photo-1527814050087-3793815479db?w=500',
-    description: 'Precision optical sensor with adjustable DPI and ergonomic design.'
+    description: 'Precision optical sensor with adjustable DPI and ergonomic design.',
   },
   {
     id: 12,
@@ -156,7 +199,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.3,
     image: 'https://images.unsplash.com/photo-1625842268584-8f3296236761?w=500',
-    description: 'Multiport USB-C hub for connecting displays, storage, and accessories.'
+    description: 'Multiport USB-C hub for connecting displays, storage, and accessories.',
   },
   {
     id: 13,
@@ -167,7 +210,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.8,
     image: 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?w=500',
-    description: 'Fast portable storage for backups, documents, photos, and videos.'
+    description: 'Fast portable storage for backups, documents, photos, and videos.',
   },
   {
     id: 14,
@@ -178,7 +221,7 @@ const INITIAL_PRODUCTS = [
     status: 'Out of Stock',
     rating: 4.4,
     image: 'https://images.unsplash.com/photo-1587826080692-f439cd0b70da?w=500',
-    description: 'Full HD webcam with clear video quality for meetings and streaming.'
+    description: 'Full HD webcam with clear video quality for meetings and streaming.',
   },
   {
     id: 15,
@@ -189,7 +232,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.5,
     image: 'https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?w=500',
-    description: 'Lightweight earbuds with wireless connectivity and a compact charging case.'
+    description: 'Lightweight earbuds with wireless connectivity and a compact charging case.',
   },
   {
     id: 16,
@@ -200,7 +243,7 @@ const INITIAL_PRODUCTS = [
     status: 'Low Stock',
     rating: 4.6,
     image: 'https://images.unsplash.com/photo-1545235617-9465d2a55698?w=500',
-    description: 'Responsive drawing surface for digital illustration and creative workflows.'
+    description: 'Responsive drawing surface for digital illustration and creative workflows.',
   },
   {
     id: 17,
@@ -211,7 +254,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.4,
     image: 'https://images.unsplash.com/photo-1557324232-b8917d3c3dcb?w=500',
-    description: 'Indoor monitoring camera with motion detection and mobile app access.'
+    description: 'Indoor monitoring camera with motion detection and mobile app access.',
   },
   {
     id: 18,
@@ -222,7 +265,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.7,
     image: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=500',
-    description: 'Foldable ergonomic stand that improves laptop positioning and airflow.'
+    description: 'Foldable ergonomic stand that improves laptop positioning and airflow.',
   },
   {
     id: 19,
@@ -233,7 +276,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.5,
     image: 'https://images.unsplash.com/photo-1576995853123-5a10305d93c0?w=500',
-    description: 'Timeless denim jacket suitable for casual everyday outfits.'
+    description: 'Timeless denim jacket suitable for casual everyday outfits.',
   },
   {
     id: 20,
@@ -244,7 +287,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.4,
     image: 'https://images.unsplash.com/photo-1627123424574-724758594e93?w=500',
-    description: 'Compact wallet with multiple card slots and a minimalist design.'
+    description: 'Compact wallet with multiple card slots and a minimalist design.',
   },
   {
     id: 21,
@@ -255,7 +298,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.6,
     image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=500',
-    description: 'Versatile everyday sneakers with a comfortable cushioned sole.'
+    description: 'Versatile everyday sneakers with a comfortable cushioned sole.',
   },
   {
     id: 22,
@@ -266,7 +309,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.3,
     image: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=500',
-    description: 'Soft breathable cotton T-shirt with a comfortable regular fit.'
+    description: 'Soft breathable cotton T-shirt with a comfortable regular fit.',
   },
   {
     id: 23,
@@ -277,7 +320,7 @@ const INITIAL_PRODUCTS = [
     status: 'Low Stock',
     rating: 4.7,
     image: 'https://images.unsplash.com/photo-1524592094714-0f0654e20314?w=500',
-    description: 'Elegant analog watch with a minimalist dial and premium strap.'
+    description: 'Elegant analog watch with a minimalist dial and premium strap.',
   },
   {
     id: 24,
@@ -288,7 +331,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.5,
     image: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?w=500',
-    description: 'Stylish sunglasses with polarized lenses for outdoor comfort.'
+    description: 'Stylish sunglasses with polarized lenses for outdoor comfort.',
   },
   {
     id: 25,
@@ -299,7 +342,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.4,
     image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=500',
-    description: 'Spacious travel bag with organized compartments and durable fabric.'
+    description: 'Spacious travel bag with organized compartments and durable fabric.',
   },
   {
     id: 26,
@@ -310,7 +353,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.3,
     image: 'https://images.unsplash.com/photo-1603252109303-2751441dd157?w=500',
-    description: 'Smart formal shirt designed for professional and office wear.'
+    description: 'Smart formal shirt designed for professional and office wear.',
   },
   {
     id: 27,
@@ -321,7 +364,7 @@ const INITIAL_PRODUCTS = [
     status: 'Out of Stock',
     rating: 4.6,
     image: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=500',
-    description: 'Elegant everyday handbag with practical storage compartments.'
+    description: 'Elegant everyday handbag with practical storage compartments.',
   },
   {
     id: 28,
@@ -332,7 +375,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.2,
     image: 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=500',
-    description: 'Soft knitted beanie offering warmth and everyday comfort.'
+    description: 'Soft knitted beanie offering warmth and everyday comfort.',
   },
   {
     id: 29,
@@ -343,7 +386,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.5,
     image: 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=500',
-    description: 'Minimalist ceramic mugs designed for coffee and tea lovers.'
+    description: 'Minimalist ceramic mugs designed for coffee and tea lovers.',
   },
   {
     id: 30,
@@ -354,7 +397,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.6,
     image: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?w=500',
-    description: 'Reusable insulated bottle designed to keep drinks at the desired temperature.'
+    description: 'Reusable insulated bottle designed to keep drinks at the desired temperature.',
   },
   {
     id: 31,
@@ -365,7 +408,7 @@ const INITIAL_PRODUCTS = [
     status: 'Low Stock',
     rating: 4.2,
     image: 'https://images.unsplash.com/photo-1508057198894-247b23fe5ade?w=500',
-    description: 'Minimalist decorative clock for desks, bedrooms, and living rooms.'
+    description: 'Minimalist decorative clock for desks, bedrooms, and living rooms.',
   },
   {
     id: 32,
@@ -376,7 +419,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.5,
     image: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=500',
-    description: 'Modern floor lamp providing ambient lighting for your living space.'
+    description: 'Modern floor lamp providing ambient lighting for your living space.',
   },
   {
     id: 33,
@@ -387,7 +430,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.7,
     image: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=500',
-    description: 'Versatile cookware set designed for convenient everyday cooking.'
+    description: 'Versatile cookware set designed for convenient everyday cooking.',
   },
   {
     id: 34,
@@ -398,7 +441,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.4,
     image: 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=500',
-    description: 'Soft cotton bedding set designed for comfortable sleeping.'
+    description: 'Soft cotton bedding set designed for comfortable sleeping.',
   },
   {
     id: 35,
@@ -409,7 +452,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.3,
     image: 'https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=500',
-    description: 'Stylish planter for adding greenery to your home or workspace.'
+    description: 'Stylish planter for adding greenery to your home or workspace.',
   },
   {
     id: 36,
@@ -420,7 +463,7 @@ const INITIAL_PRODUCTS = [
     status: 'Out of Stock',
     rating: 4.5,
     image: 'https://images.unsplash.com/photo-1517673132405-a56a62b18caf?w=500',
-    description: 'Compact digital scale for accurate ingredient measurements.'
+    description: 'Compact digital scale for accurate ingredient measurements.',
   },
   {
     id: 37,
@@ -431,7 +474,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.4,
     image: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?w=500',
-    description: 'Contemporary wall artwork to enhance your interior decoration.'
+    description: 'Contemporary wall artwork to enhance your interior decoration.',
   },
   {
     id: 38,
@@ -442,7 +485,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.6,
     image: 'https://images.unsplash.com/photo-1570222094114-d054a817e56b?w=500',
-    description: 'Convenient kitchen blender for smoothies, sauces, and soups.'
+    description: 'Convenient kitchen blender for smoothies, sauces, and soups.',
   },
   {
     id: 39,
@@ -453,7 +496,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.8,
     image: 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',
-    description: 'Learn how to develop focused work habits and improve productivity.'
+    description: 'Learn how to develop focused work habits and improve productivity.',
   },
   {
     id: 40,
@@ -464,7 +507,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.9,
     image: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500',
-    description: 'Explore the psychology behind financial decisions, wealth, and investing.'
+    description: 'Explore the psychology behind financial decisions, wealth, and investing.',
   },
   {
     id: 41,
@@ -475,7 +518,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.7,
     image: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=500',
-    description: 'A practical guide to writing readable and maintainable software.'
+    description: 'A practical guide to writing readable and maintainable software.',
   },
   {
     id: 42,
@@ -486,7 +529,7 @@ const INITIAL_PRODUCTS = [
     status: 'Out of Stock',
     rating: 4.6,
     image: 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=500',
-    description: 'A popular introduction to financial literacy and wealth-building concepts.'
+    description: 'A popular introduction to financial literacy and wealth-building concepts.',
   },
   {
     id: 43,
@@ -497,7 +540,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.8,
     image: 'https://images.unsplash.com/photo-1516979187457-637abb4f9353?w=500',
-    description: 'Develop principles for personal effectiveness and better decision-making.'
+    description: 'Develop principles for personal effectiveness and better decision-making.',
   },
   {
     id: 44,
@@ -508,7 +551,7 @@ const INITIAL_PRODUCTS = [
     status: 'Low Stock',
     rating: 4.9,
     image: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=500',
-    description: 'Comprehensive reference covering essential computer science algorithms.'
+    description: 'Comprehensive reference covering essential computer science algorithms.',
   },
   {
     id: 45,
@@ -519,7 +562,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.5,
     image: 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=500',
-    description: 'Explore how purpose and leadership influence successful organizations.'
+    description: 'Explore how purpose and leadership influence successful organizations.',
   },
   {
     id: 46,
@@ -530,7 +573,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.4,
     image: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500',
-    description: 'A classic personal development book about goals and achievement.'
+    description: 'A classic personal development book about goals and achievement.',
   },
   {
     id: 47,
@@ -541,7 +584,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.6,
     image: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=500',
-    description: 'A guide to building consistent and reusable user interface systems.'
+    description: 'A guide to building consistent and reusable user interface systems.',
   },
   {
     id: 48,
@@ -552,7 +595,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.7,
     image: 'https://images.unsplash.com/photo-1592432678016-e910b452f9a2?w=500',
-    description: 'Non-slip exercise mat for yoga, stretching, and home workouts.'
+    description: 'Non-slip exercise mat for yoga, stretching, and home workouts.',
   },
   {
     id: 49,
@@ -563,7 +606,7 @@ const INITIAL_PRODUCTS = [
     status: 'Low Stock',
     rating: 4.6,
     image: 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=500',
-    description: 'Versatile strength-training equipment for home fitness routines.'
+    description: 'Versatile strength-training equipment for home fitness routines.',
   },
   {
     id: 50,
@@ -574,7 +617,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.5,
     image: 'https://images.unsplash.com/photo-1614632537423-1e6c2e7e0c2e?w=500',
-    description: 'Durable football suitable for recreational games and training.'
+    description: 'Durable football suitable for recreational games and training.',
   },
   {
     id: 51,
@@ -585,7 +628,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.8,
     image: 'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=500',
-    description: 'Lightweight running shoes with cushioned support for daily training.'
+    description: 'Lightweight running shoes with cushioned support for daily training.',
   },
   {
     id: 52,
@@ -596,7 +639,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.3,
     image: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=500',
-    description: 'Portable shaker bottle for mixing drinks before or after workouts.'
+    description: 'Portable shaker bottle for mixing drinks before or after workouts.',
   },
   {
     id: 53,
@@ -607,7 +650,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.5,
     image: 'https://images.unsplash.com/photo-1598289431512-b97b0917affc?w=500',
-    description: 'Multiple resistance levels for strength training and mobility exercises.'
+    description: 'Multiple resistance levels for strength training and mobility exercises.',
   },
   {
     id: 54,
@@ -618,7 +661,7 @@ const INITIAL_PRODUCTS = [
     status: 'Out of Stock',
     rating: 4.4,
     image: 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=500',
-    description: 'Lightweight racket designed for recreational badminton matches.'
+    description: 'Lightweight racket designed for recreational badminton matches.',
   },
   {
     id: 55,
@@ -629,7 +672,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.2,
     image: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=500',
-    description: 'Adjustable skipping rope for cardio and endurance training.'
+    description: 'Adjustable skipping rope for cardio and endurance training.',
   },
   {
     id: 56,
@@ -640,7 +683,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.3,
     image: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=500',
-    description: 'Quick-drying lightweight towel for gym and outdoor activities.'
+    description: 'Quick-drying lightweight towel for gym and outdoor activities.',
   },
   {
     id: 57,
@@ -651,7 +694,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.5,
     image: 'https://images.unsplash.com/photo-1556229010-6c3f2c9ca5f8?w=500',
-    description: 'Gentle daily facial cleanser designed to remove dirt and impurities.'
+    description: 'Gentle daily facial cleanser designed to remove dirt and impurities.',
   },
   {
     id: 58,
@@ -662,7 +705,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.6,
     image: 'https://images.unsplash.com/photo-1601049541289-9b1b7bbbfe19?w=500',
-    description: 'Lightweight facial serum formulated for everyday skincare routines.'
+    description: 'Lightweight facial serum formulated for everyday skincare routines.',
   },
   {
     id: 59,
@@ -673,7 +716,7 @@ const INITIAL_PRODUCTS = [
     status: 'Out of Stock',
     rating: 4.4,
     image: 'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?w=500',
-    description: 'Daily moisturizing lotion for soft and hydrated skin.'
+    description: 'Daily moisturizing lotion for soft and hydrated skin.',
   },
   {
     id: 60,
@@ -684,7 +727,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.3,
     image: 'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?w=500',
-    description: 'Gentle shampoo designed for regular hair cleansing and care.'
+    description: 'Gentle shampoo designed for regular hair cleansing and care.',
   },
   {
     id: 61,
@@ -695,7 +738,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.7,
     image: 'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?w=500',
-    description: 'Multi-piece brush collection for precise and convenient makeup application.'
+    description: 'Multi-piece brush collection for precise and convenient makeup application.',
   },
   {
     id: 62,
@@ -706,7 +749,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.2,
     image: 'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?w=500',
-    description: 'Portable mirror with a compact design for everyday grooming.'
+    description: 'Portable mirror with a compact design for everyday grooming.',
   },
   {
     id: 63,
@@ -717,7 +760,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.5,
     image: 'https://images.unsplash.com/photo-1624222247344-550fb8d4c1c2?w=500',
-    description: 'Versatile belt with a timeless design for casual and formal outfits.'
+    description: 'Versatile belt with a timeless design for casual and formal outfits.',
   },
   {
     id: 64,
@@ -728,7 +771,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.6,
     image: 'https://images.unsplash.com/photo-1611652022419-a9419f74343d?w=500',
-    description: 'Elegant minimalist necklace suitable for everyday styling.'
+    description: 'Elegant minimalist necklace suitable for everyday styling.',
   },
   {
     id: 65,
@@ -739,7 +782,7 @@ const INITIAL_PRODUCTS = [
     status: 'Low Stock',
     rating: 4.4,
     image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=500',
-    description: 'Compact organizer for keeping travel essentials neatly arranged.'
+    description: 'Compact organizer for keeping travel essentials neatly arranged.',
   },
   {
     id: 66,
@@ -750,7 +793,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.3,
     image: 'https://images.unsplash.com/photo-1588850561407-ed78c282e89b?w=500',
-    description: 'Adjustable everyday cap with a comfortable fit and classic style.'
+    description: 'Adjustable everyday cap with a comfortable fit and classic style.',
   },
   {
     id: 67,
@@ -761,7 +804,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.1,
     image: 'https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=500',
-    description: 'Simple decorative keychains for organizing everyday keys.'
+    description: 'Simple decorative keychains for organizing everyday keys.',
   },
   {
     id: 68,
@@ -772,7 +815,7 @@ const INITIAL_PRODUCTS = [
     status: 'In Stock',
     rating: 4.5,
     image: 'https://images.unsplash.com/photo-1627123424574-724758594e93?w=500',
-    description: 'Slim card holder designed for carrying essential cards and IDs.'
+    description: 'Slim card holder designed for carrying essential cards and IDs.',
   },
   {
     id: 69,
@@ -898,13 +941,7 @@ function VendorDashboard() {
       try {
         setLoading(true)
         const endpoint = user?.id ? `/api/products?vendorId=${user.id}` : '/api/products'
-
-        let productRes
-        try {
-          productRes = await fetch(endpoint)
-        } catch {
-          productRes = await fetch(`http://localhost:5000${endpoint}`)
-        }
+        const productRes = await apiFetch(endpoint)
 
         let productsList = []
         if (productRes.ok) {
@@ -914,20 +951,12 @@ function VendorDashboard() {
           }
         }
 
-        // Try fetching live orders if an orders API exists
         let ordersList = []
         try {
           const ordersEndpoint = user?.id ? `/api/orders?vendorId=${user.id}` : '/api/orders'
-          let orderRes
-          try {
-            orderRes = await fetch(ordersEndpoint, {
-              headers: token ? { Authorization: `Bearer ${token}` } : {},
-            })
-          } catch {
-            orderRes = await fetch(`http://localhost:5000${ordersEndpoint}`, {
-              headers: token ? { Authorization: `Bearer ${token}` } : {},
-            })
-          }
+          const orderRes = await apiFetch(ordersEndpoint, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          })
 
           if (orderRes && orderRes.ok) {
             const orderData = await orderRes.json()
@@ -942,7 +971,6 @@ function VendorDashboard() {
         if (isMounted) {
           const productCount = productsList.length
 
-          // Calculate from orders if available, otherwise calculate from product sales/stock value
           const pendingOrders =
             ordersList.length > 0
               ? ordersList.filter((o) => o.status?.toLowerCase() === 'pending').length
@@ -1033,12 +1061,7 @@ function Products() {
     async function loadProducts() {
       try {
         const endpoint = user?.id ? `/api/products?vendorId=${user.id}` : '/api/products'
-        let res
-        try {
-          res = await fetch(endpoint)
-        } catch {
-          res = await fetch(`http://localhost:5000${endpoint}`)
-        }
+        const res = await apiFetch(endpoint)
         if (res.ok && isMounted) {
           const data = await res.json()
           if (Array.isArray(data)) {
@@ -1070,18 +1093,10 @@ function Products() {
 
     try {
       setDeletingId(productId)
-      let res
-      try {
-        res = await fetch(`/api/products/${productId}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
-        })
-      } catch {
-        res = await fetch(`http://localhost:5000/api/products/${productId}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
-        })
-      }
+      const res = await apiFetch(`/api/products/${productId}`, {
+        method: 'DELETE',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
 
       if (res.ok) {
         alert('Product deleted successfully.')
@@ -1142,8 +1157,9 @@ function Products() {
                     <tr key={pId}>
                       <td style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <img
-                          src={p.image}
+                          src={resolveImageSrc(p.image || p.imageUrl)}
                           alt={p.name}
+                          onError={handleImageError}
                           style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '6px' }}
                         />
                         <span style={{ fontWeight: 500 }}>{p.name}</span>
@@ -1196,44 +1212,68 @@ function AddProduct() {
   const [stock, setStock] = useState('')
   const [description, setDescription] = useState('')
   const [imageUrl, setImageUrl] = useState('')
-  const [_imageFile, setImageFile] = useState(null)
+  const [imageFile, setImageFile] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+
+  function handleImageSelect(file) {
+    if (!file) {
+      setImageFile(null)
+      return
+    }
+    // Support ProductImageUpload passing either a File/Blob or an object/URL
+    if (file instanceof File || file instanceof Blob) {
+      setImageFile(file)
+    } else if (typeof file === 'string') {
+      setImageUrl(file)
+      setImageFile(null)
+    } else if (file?.file instanceof File || file?.file instanceof Blob) {
+      setImageFile(file.file)
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
     setSubmitting(true)
 
-    // Fallback default image if file or URL not specified
-    const finalImage =
-      imageUrl.trim() ||
-      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500'
+    const trimmedUrl = imageUrl.trim()
+    const finalImage = trimmedUrl || DEFAULT_PRODUCT_IMAGE
 
     try {
       let res
-      const payload = {
-        name: name.trim(),
-        category,
-        price: Number(price),
-        stock: Number(stock),
-        description: description.trim(),
-        image: finalImage,
-      }
+      const authHeaders = token ? { Authorization: `Bearer ${token}` } : {}
 
-      try {
-        res = await fetch('/api/products', {
+      if (imageFile) {
+        const formData = new FormData()
+        formData.append('name', name.trim())
+        formData.append('category', category)
+        formData.append('price', String(Number(price)))
+        formData.append('stock', String(Number(stock)))
+        formData.append('description', description.trim())
+        formData.append('image', imageFile)
+        if (trimmedUrl) {
+          formData.append('imageUrl', trimmedUrl)
+        }
+
+        res = await apiFetch('/api/products', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-          body: JSON.stringify(payload),
+          headers: authHeaders,
+          body: formData,
         })
-      } catch {
-        res = await fetch('http://localhost:5000/api/products', {
+      } else {
+        const payload = {
+          name: name.trim(),
+          category,
+          price: Number(price),
+          stock: Number(stock),
+          description: description.trim(),
+          image: finalImage,
+        }
+
+        res = await apiFetch('/api/products', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
+            ...authHeaders,
           },
           body: JSON.stringify(payload),
         })
@@ -1245,7 +1285,7 @@ function AddProduct() {
         throw new Error(data.error || 'Failed to save product.')
       }
 
-      alert(`Product "${data.name}" added successfully to your catalog!`)
+      alert(`Product "${data.name || name.trim()}" added successfully to your catalog!`)
       navigate('/vendor/products')
     } catch (err) {
       alert(`Error creating product: ${err.message}`)
@@ -1259,7 +1299,7 @@ function AddProduct() {
       <div className="page-heading">
         <div>
           <h1>Add New Product</h1>
-          <p>Enter your product details and specify image URL.</p>
+          <p>Enter your product details and specify image URL or upload a file.</p>
         </div>
       </div>
 
@@ -1332,7 +1372,9 @@ function AddProduct() {
             onChange={(e) => setImageUrl(e.target.value)}
           />
           <small style={{ color: '#64748b', marginTop: '4px', display: 'block' }}>
-            Enter a direct image URL or use the file selector below
+            {imageFile
+              ? `Selected file: ${imageFile.name || 'Image file'} (will be uploaded on save)`
+              : 'Enter a direct image URL or use the file selector below'}
           </small>
         </div>
 
@@ -1348,7 +1390,7 @@ function AddProduct() {
           />
         </div>
 
-        <ProductImageUpload onImageSelect={setImageFile} />
+        <ProductImageUpload onImageSelect={handleImageSelect} />
 
         <div className="form-actions">
           <button type="submit" className="primary-btn" disabled={submitting}>
@@ -1500,12 +1542,7 @@ function ProductCatalog() {
       try {
         setLoading(true)
 
-        let response
-        try {
-          response = await fetch('/api/products')
-        } catch {
-          response = await fetch('http://localhost:5000/api/products')
-        }
+        const response = await apiFetch('/api/products')
 
         if (!response.ok) {
           throw new Error(`Server returned HTTP ${response.status}`)
@@ -1746,7 +1783,11 @@ function ProductCatalog() {
                     className={`product-card ${isOutOfStock ? 'is-out-of-stock' : ''}`}
                   >
                     <div className="product-card-img-wrapper">
-                      <img src={product.image} alt={product.name} />
+                      <img
+                        src={resolveImageSrc(product.image || product.imageUrl)}
+                        alt={product.name}
+                        onError={handleImageError}
+                      />
                       <span className="product-category-tag">{product.category}</span>
                     </div>
 
