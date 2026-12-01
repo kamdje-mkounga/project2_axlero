@@ -1,15 +1,35 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../../context';
 
 export default function Login() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const { login, loading } = useAuth();
+    const [error, setError] = useState('');
+    const { login, loginWithGoogle, loading } = useAuth();
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        login(email, password);
+        setError('');
+        try {
+            await login(email, password);
+        } catch (err) {
+            setError(err.message || 'Failed to sign in');
+        }
+    };
+
+    const handleGoogleSuccess = async (credentialResponse) => {
+        setError('');
+        if (!credentialResponse.credential) {
+            setError('Missing Google credential');
+            return;
+        }
+        try {
+            await loginWithGoogle(credentialResponse.credential);
+        } catch (err) {
+            setError(err.message || 'Google sign-in failed');
+        }
     };
 
     return (
@@ -17,6 +37,12 @@ export default function Login() {
             <div className="panel" style={{ width: '100%', maxWidth: '400px', padding: '30px' }}>
                 <h2 style={{ marginBottom: '8px', textAlign: 'center' }}>Welcome Back</h2>
                 <p style={{ color: '#666', marginBottom: '24px', textAlign: 'center' }}>Sign in to your Axlero account</p>
+
+                {error && (
+                    <p style={{ color: '#dc2626', fontSize: '14px', marginBottom: '12px', textAlign: 'center' }}>
+                        {error}
+                    </p>
+                )}
 
                 <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                     <div className="form-group" style={{ textAlign: 'left' }}>
@@ -49,6 +75,21 @@ export default function Login() {
                         {loading ? 'Signing in...' : 'Sign In'}
                     </button>
                 </form>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '20px 0', color: '#888', fontSize: '13px' }}>
+                    <span style={{ flex: 1, height: '1px', background: '#e5e7eb' }} />
+                    <span>OR</span>
+                    <span style={{ flex: 1, height: '1px', background: '#e5e7eb' }} />
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                    <GoogleLogin
+                        onSuccess={handleGoogleSuccess}
+                        onError={() => setError('Google sign-in was cancelled or failed')}
+                        text="signin_with"
+                        width="340"
+                    />
+                </div>
 
                 <p style={{ marginTop: '20px', textAlign: 'center', fontSize: '14px', color: '#666' }}>
                     Don't have an account? <Link to="/register" style={{ color: '#2563eb', fontWeight: 500 }}>Register</Link>
