@@ -805,17 +805,6 @@ const INITIAL_PRODUCTS = [
     rating: 4.1,
     image: 'https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=500',
     description: 'Simple decorative keychains for organizing everyday keys.',
-  },
-  {
-    id: 68,
-    name: 'Classic Leather Card Holder',
-    category: 'Accessories',
-    price: 549,
-    stock: 16,
-    status: 'In Stock',
-    rating: 4.5,
-    image: 'https://images.unsplash.com/photo-1627123424574-724758594e93?w=500',
-    description: 'Slim card holder designed for carrying essential cards and IDs.',
   }
 ]
 
