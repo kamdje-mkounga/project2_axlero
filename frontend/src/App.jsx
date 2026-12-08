@@ -45,6 +45,16 @@ async function apiFetch(path, options = {}) {
   }
 }
 
+async function parseJsonSafe(res) {
+  const rawText = await res.text()
+  if (!rawText) return {}
+  try {
+    return JSON.parse(rawText)
+  } catch {
+    return {}
+  }
+}
+
 function resolveImageSrc(src) {
   if (!src || typeof src !== 'string') return DEFAULT_PRODUCT_IMAGE
   const trimmed = src.trim()
@@ -805,17 +815,6 @@ const INITIAL_PRODUCTS = [
     rating: 4.1,
     image: 'https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=500',
     description: 'Simple decorative keychains for organizing everyday keys.',
-  },
-  {
-    id: 68,
-    name: 'Classic Leather Card Holder',
-    category: 'Accessories',
-    price: 549,
-    stock: 16,
-    status: 'In Stock',
-    rating: 4.5,
-    image: 'https://images.unsplash.com/photo-1627123424574-724758594e93?w=500',
-    description: 'Slim card holder designed for carrying essential cards and IDs.',
   }
 ]
 
@@ -934,7 +933,7 @@ function VendorDashboard() {
 
         let productsList = []
         if (productRes.ok) {
-          const data = await productRes.json()
+          const data = await parseJsonSafe(productRes)
           if (Array.isArray(data)) {
             productsList = data
           }
@@ -948,7 +947,7 @@ function VendorDashboard() {
           })
 
           if (orderRes && orderRes.ok) {
-            const orderData = await orderRes.json()
+            const orderData = await parseJsonSafe(orderRes)
             if (Array.isArray(orderData)) {
               ordersList = orderData
             }
@@ -1052,7 +1051,7 @@ function Products() {
         const endpoint = user?.id ? `/api/products?vendorId=${user.id}` : '/api/products'
         const res = await apiFetch(endpoint)
         if (res.ok && isMounted) {
-          const data = await res.json()
+          const data = await parseJsonSafe(res)
           if (Array.isArray(data)) {
             setVendorProducts(data)
           }
@@ -1091,8 +1090,8 @@ function Products() {
         alert('Product deleted successfully.')
         setVendorProducts((prev) => prev.filter((p) => (p._id || p.id) !== productId))
       } else {
-        const errData = await res.json()
-        alert(`Failed to delete: ${errData.error || 'Server error'}`)
+        const errData = await parseJsonSafe(res)
+        alert(`Failed to delete: ${errData.error || errData.message || `Server error (${res.status})`}`)
       }
     } catch (err) {
       alert(`Error: ${err.message}`)
@@ -1268,10 +1267,14 @@ function AddProduct() {
         })
       }
 
-      const data = await res.json()
+      const data = await parseJsonSafe(res)
 
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to save product.')
+        throw new Error(
+          data.error ||
+          data.message ||
+          `Server error (${res.status} ${res.statusText}). Verify your backend server is running.`
+        )
       }
 
       alert(`Product "${data.name || name.trim()}" added successfully to your catalog!`)
@@ -1537,7 +1540,7 @@ function ProductCatalog() {
           throw new Error(`Server returned HTTP ${response.status}`)
         }
 
-        const data = await response.json()
+        const data = await parseJsonSafe(response)
         if (isMounted) {
           if (Array.isArray(data) && data.length > 0) {
             const dbKeys = new Set(
