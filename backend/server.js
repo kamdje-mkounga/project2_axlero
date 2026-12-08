@@ -1,3 +1,4 @@
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const connectDB = require('./src/config/db');
@@ -15,6 +16,10 @@ connectDB();
 // Middleware
 app.use(cors());
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Serve uploaded product images statically
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -23,6 +28,15 @@ app.use('/api/products', productRoutes);
 // Root Endpoint
 app.get('/', (req, res) => {
     res.send('Axlero Backend API is running...');
+});
+
+// Global Error Handler (prevents server crashes / 502 Bad Gateway and always returns JSON)
+app.use((err, req, res, next) => {
+    console.error('Unhandled Backend Error:', err);
+    const statusCode = err.status || err.statusCode || 500;
+    res.status(statusCode).json({
+        error: err.message || 'Internal Server Error',
+    });
 });
 
 // Start Server
