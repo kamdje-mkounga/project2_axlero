@@ -46,6 +46,28 @@ class AuthController {
     }
 
     // ==========================================
+    // GOOGLE OAUTH CONTROLLER
+    // ==========================================
+    async googleLogin(req, res) {
+        try {
+            const { token, role } = req.body;
+            if (!token) {
+                return res.status(400).json({ message: 'Google token is required.' });
+            }
+
+            const result = await authService.googleLogin({ token, role });
+            return res.status(200).json({
+                message: 'Logged in with Google successfully!',
+                token: result.token,
+                user: result.user
+            });
+        } catch (err) {
+            console.error('Google login error:', err);
+            return res.status(401).json({ message: err.message || 'Invalid Google token.' });
+        }
+    }
+
+    // ==========================================
     // GET USERS (ADMIN ONLY)
     // ==========================================
     async getUsers(req, res) {

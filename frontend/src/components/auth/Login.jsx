@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../../context';
 
@@ -7,28 +7,39 @@ export default function Login() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
-    const { login, loginWithGoogle, loading } = useAuth();
+    const [submitting, setSubmitting] = useState(false);
+
+    const { login, loginWithGoogle } = useAuth();
+    const navigate = useNavigate();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
+        setSubmitting(true);
         try {
             await login(email, password);
+            navigate('/');
         } catch (err) {
             setError(err.message || 'Failed to sign in');
+        } finally {
+            setSubmitting(false);
         }
     };
 
     const handleGoogleSuccess = async (credentialResponse) => {
         setError('');
-        if (!credentialResponse.credential) {
+        if (!credentialResponse?.credential) {
             setError('Missing Google credential');
             return;
         }
+        setSubmitting(true);
         try {
             await loginWithGoogle(credentialResponse.credential);
+            navigate('/');
         } catch (err) {
             setError(err.message || 'Google sign-in failed');
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -71,8 +82,8 @@ export default function Login() {
                         />
                     </div>
 
-                    <button type="submit" className="primary-btn" disabled={loading} style={{ width: '100%', marginTop: '8px', padding: '12px' }}>
-                        {loading ? 'Signing in...' : 'Sign In'}
+                    <button type="submit" className="primary-btn" disabled={submitting} style={{ width: '100%', marginTop: '8px', padding: '12px' }}>
+                        {submitting ? 'Signing in...' : 'Sign In'}
                     </button>
                 </form>
 
