@@ -1,21 +1,24 @@
-import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
+import { AuthProvider, CartProvider } from './context';
 import './index.css';
 import App from './App.jsx';
-import { CartProvider } from './context';
 
-const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+
+if (!googleClientId) {
+  console.warn('VITE_GOOGLE_CLIENT_ID is missing in your frontend .env file');
+}
 
 createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <GoogleOAuthProvider clientId={googleClientId}>
-      <BrowserRouter>
+  <GoogleOAuthProvider clientId={googleClientId}>
+    <BrowserRouter>
+      <AuthProvider>
         <CartProvider>
           <App />
         </CartProvider>
-      </BrowserRouter>
-    </GoogleOAuthProvider>
-  </StrictMode>,
+      </AuthProvider>
+    </BrowserRouter>
+  </GoogleOAuthProvider>,
 );

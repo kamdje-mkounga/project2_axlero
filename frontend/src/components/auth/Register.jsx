@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../../context';
 
@@ -9,28 +9,39 @@ export default function Register() {
     const [password, setPassword] = useState('');
     const [role, setRole] = useState('customer');
     const [error, setError] = useState('');
-    const { register, loginWithGoogle, loading } = useAuth();
+    const [submitting, setSubmitting] = useState(false);
+
+    const { register, loginWithGoogle } = useAuth();
+    const navigate = useNavigate();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
+        setSubmitting(true);
         try {
             await register(name, email, password, role);
+            navigate('/');
         } catch (err) {
             setError(err.message || 'Registration failed');
+        } finally {
+            setSubmitting(false);
         }
     };
 
     const handleGoogleSuccess = async (credentialResponse) => {
         setError('');
-        if (!credentialResponse.credential) {
+        if (!credentialResponse?.credential) {
             setError('Missing Google credential');
             return;
         }
+        setSubmitting(true);
         try {
             await loginWithGoogle(credentialResponse.credential, role);
+            navigate('/');
         } catch (err) {
             setError(err.message || 'Google registration failed');
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -99,8 +110,8 @@ export default function Register() {
                         </select>
                     </div>
 
-                    <button type="submit" className="primary-btn" disabled={loading} style={{ width: '100%', marginTop: '8px', padding: '12px' }}>
-                        {loading ? 'Creating account...' : 'Register'}
+                    <button type="submit" className="primary-btn" disabled={submitting} style={{ width: '100%', marginTop: '8px', padding: '12px' }}>
+                        {submitting ? 'Creating account...' : 'Register'}
                     </button>
                 </form>
 
