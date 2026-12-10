@@ -2,7 +2,10 @@ const UserModel = require('../../infrastructure/database/UserModel');
 const UserEntity = require('../../domain/entities/User');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { jwtSecret, jwtExpiresIn } = require('../../config/env');
+const { OAuth2Client } = require('google-auth-library');
+const { jwtSecret, jwtExpiresIn, googleClientId } = require('../../config/env');
+
+const googleClient = new OAuth2Client(googleClientId);
 
 class AuthService {
     generateToken(user) {
@@ -78,6 +81,58 @@ class AuthService {
 
         return {
             token,
+            user: {
+                id: userDoc._id,
+                name: userDoc.name,
+                email: userDoc.email,
+                role: userDoc.role
+            }
+        };
+    }
+
+    async googleLogin({ token, role }) {
+        if (!token) {
+            throw new Error('Google token is required.');
+        }
+
+        const ticket = await googleClient.verifyIdToken({
+            idToken: token,
+            audience: googleClientId,
+        });
+        const { email, name } = ticket.getPayload();
+
+        const normalizedEmail = email.toLowerCase().trim();
+        let userDoc = await UserModel.findOne({ email: normalizedEmail });
+
+        // Create account automatically if user doesn't exist yet
+        if (!userDoc) {
+            const normalizedRole = role ? role.toLowerCase().trim() : 'customer';
+            const randomPassword = Math.random().toString(36).slice(-12) + Date.now();
+
+            const userEntity = new UserEntity({
+                name: name || normalizedEmail.split('@')[0],
+                email: normalizedEmail,
+                password: randomPassword,
+                role: normalizedRole
+            });
+            userEntity.validate();
+
+            const salt = await bcrypt.genSalt(10);
+            const hashedPassword = await bcrypt.hash(randomPassword, salt);
+
+            userDoc = new UserModel({
+                name: userEntity.name,
+                email: userEntity.email,
+                password: hashedPassword,
+                role: userEntity.role
+            });
+            userDoc = await userDoc.save();
+        }
+
+        const appToken = this.generateToken(userDoc);
+
+        return {
+            token: appToken,
             user: {
                 id: userDoc._id,
                 name: userDoc.name,

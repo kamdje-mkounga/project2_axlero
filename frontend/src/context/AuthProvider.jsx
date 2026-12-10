@@ -1,40 +1,26 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { AuthContext } from './AuthContext.jsx';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export default function AuthProvider({ children }) {
-    const [user, setUser] = useState(null);
     const [token, setToken] = useState(() => localStorage.getItem('token') || null);
-    const [loading, setLoading] = useState(true);
+    const [user, setUser] = useState(() => {
+        const savedUser = localStorage.getItem('user');
+        try {
+            return savedUser ? JSON.parse(savedUser) : null;
+        } catch {
+            return null;
+        }
+    });
+    const [loading] = useState(false);
 
-    // Restore user session on page reload
-    useEffect(() => {
-        const fetchCurrentUser = async () => {
-            if (!token) {
-                setLoading(false);
-                return;
-            }
-
-            try {
-                const res = await fetch(`${API_URL}/auth/me`, {
-                    headers: { Authorization: `Bearer ${token}` },
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.message || 'Invalid session');
-                setUser(data.user || data);
-            } catch (err) {
-                console.error('Session expired or invalid token:', err);
-                localStorage.removeItem('token');
-                setToken(null);
-                setUser(null);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchCurrentUser();
-    }, [token]);
+    const saveSession = (newToken, newUser) => {
+        localStorage.setItem('token', newToken);
+        localStorage.setItem('user', JSON.stringify(newUser));
+        setToken(newToken);
+        setUser(newUser);
+    };
 
     // Standard Email & Password Login
     const login = async (email, password) => {
@@ -44,11 +30,9 @@ export default function AuthProvider({ children }) {
             body: JSON.stringify({ email, password }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Failed to sign in');
+        if (!res.ok) throw new Error(data.error || data.message || 'Failed to sign in');
 
-        localStorage.setItem('token', data.token);
-        setToken(data.token);
-        setUser(data.user);
+        saveSession(data.token, data.user);
         return data;
     };
 
@@ -60,12 +44,10 @@ export default function AuthProvider({ children }) {
             body: JSON.stringify({ name, email, password, role }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Registration failed');
+        if (!res.ok) throw new Error(data.error || data.message || 'Registration failed');
 
-        if (data.token) {
-            localStorage.setItem('token', data.token);
-            setToken(data.token);
-            setUser(data.user);
+        if (data.token && data.user) {
+            saveSession(data.token, data.user);
         }
         return data;
     };
@@ -84,17 +66,16 @@ export default function AuthProvider({ children }) {
             body: JSON.stringify({ token: googleToken, role }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Google sign-in failed');
+        if (!res.ok) throw new Error(data.error || data.message || 'Google sign-in failed');
 
-        localStorage.setItem('token', data.token);
-        setToken(data.token);
-        setUser(data.user);
+        saveSession(data.token, data.user);
         return data;
     };
 
     // Logout
     const logout = () => {
         localStorage.removeItem('token');
+        localStorage.removeItem('user');
         setToken(null);
         setUser(null);
     };
