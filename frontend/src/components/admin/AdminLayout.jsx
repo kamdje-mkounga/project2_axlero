@@ -41,7 +41,7 @@ function AdminSidebar() {
                         ← Consumer Storefront
                     </Link>
                     <Link to="/vendor/dashboard" className="switch-portal-btn" style={{ color: '#a5b4fc' }}>
-                        💼 Vendor Portal
+                        Vendor Portal
                     </Link>
                 </div>
             </div>

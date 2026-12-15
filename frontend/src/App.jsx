@@ -34,7 +34,6 @@ const API_BASE =
 async function apiFetch(path, options = {}) {
   try {
     const res = await fetch(path, options)
-    // If hitting a static frontend server on /api/* that returns HTML 404, try API_BASE
     const contentType = res.headers.get('content-type') || ''
     if (res.status === 404 && contentType.includes('text/html') && path.startsWith('/api')) {
       return await fetch(`${API_BASE}${path}`, options)
@@ -76,6 +75,64 @@ function handleImageError(e) {
   e.currentTarget.dataset.fallbackApplied = 'true'
   e.currentTarget.src = DEFAULT_PRODUCT_IMAGE
 }
+
+// Deterministic UI-only MRP & Discount helper for Flipkart-style price tags
+function getPricingMeta(product) {
+  const price = Number(product.price) || 0
+  const seed = String(product.id || product._id || product.name || '1')
+    .split('')
+    .reduce((acc, ch) => acc + ch.charCodeAt(0), 0)
+  const discountPct = 15 + (seed % 31) // 15% to 45% off
+  const mrp = Math.round((price / (1 - discountPct / 100)) / 10) * 10
+  return { price, mrp, discountPct }
+}
+
+const CATEGORY_VISUALS = {
+  All: { icon: '🛍️', label: 'Top Offers' },
+  Electronics: { icon: '🎧', label: 'Electronics' },
+  Fashion: { icon: '👕', label: 'Fashion' },
+  'Home & Kitchen': { icon: '🏠', label: 'Home & Living' },
+  Books: { icon: '📚', label: 'Books & More' },
+  Sports: { icon: '⚽', label: 'Sports & Fitness' },
+  Beauty: { icon: '✨', label: 'Beauty & Care' },
+  Accessories: { icon: '⌚', label: 'Accessories' },
+}
+
+const PROMO_BANNERS = [
+  {
+    id: 1,
+    badge: 'BIG SAVING DAYS • LIVE NOW',
+    title: 'Next-Gen Electronics & Audio',
+    subtitle: 'Up to 45% Off on Headphones, Mechanical Keyboards & Smartwatches',
+    cta: 'Shop Electronics',
+    category: 'Electronics',
+    gradient: 'linear-gradient(120deg, #172337 0%, #2874f0 60%, #1d4ed8 100%)',
+    accent: '#ffe500',
+    image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500&auto=format&fit=crop&q=60',
+  },
+  {
+    id: 2,
+    badge: 'SEASONAL STYLE FEST',
+    title: 'Streetwear & Everyday Essentials',
+    subtitle: 'Upgrade your wardrobe with oversized hoodies, sneakers & leather accessories',
+    cta: 'Explore Fashion',
+    category: 'Fashion',
+    gradient: 'linear-gradient(120deg, #1e1b4b 0%, #4338ca 58%, #2563eb 100%)',
+    accent: '#fde047',
+    image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=500&auto=format&fit=crop&q=60',
+  },
+  {
+    id: 3,
+    badge: 'SMART WORKSPACE UPGRADE',
+    title: 'Ergonomic Home & Desk Gear',
+    subtitle: 'Curated lighting, lumbar support & modern home decor starting at ₹399',
+    cta: 'Browse Home & Kitchen',
+    category: 'Home & Kitchen',
+    gradient: 'linear-gradient(120deg, #064e3b 0%, #047857 55%, #0d9488 100%)',
+    accent: '#fef08a',
+    image: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=500&auto=format&fit=crop&q=60',
+  },
+]
 
 // Initial mock products for the consumer catalog
 const INITIAL_PRODUCTS = [
@@ -815,7 +872,7 @@ const INITIAL_PRODUCTS = [
     rating: 4.1,
     image: 'https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=500',
     description: 'Simple decorative keychains for organizing everyday keys.',
-  }
+  },
 ]
 
 // ==========================================
@@ -881,12 +938,12 @@ function VendorLayout() {
                 background: '#fef3c7',
                 padding: '2px 8px',
                 borderRadius: '10px',
-                display: 'inline-block'
+                display: 'inline-block',
               }}>
                 {user?.role?.toUpperCase() || 'VENDOR'}
               </span>
             </div>
-            <div className="avatar" style={{ background: '#2563eb', color: '#fff', fontWeight: 700 }}>
+            <div className="avatar" style={{ background: '#2874f0', color: '#fff', fontWeight: 700 }}>
               {user?.name ? user.name[0].toUpperCase() : 'V'}
             </div>
             <button
@@ -1173,7 +1230,7 @@ function Products() {
                             padding: '4px 10px',
                             fontSize: '12px',
                             fontWeight: 600,
-                            cursor: isDeleting ? 'not-allowed' : 'pointer'
+                            cursor: isDeleting ? 'not-allowed' : 'pointer',
                           }}
                         >
                           {isDeleting ? 'Deleting...' : 'Delete'}
@@ -1208,7 +1265,6 @@ function AddProduct() {
       setImageFile(null)
       return
     }
-    // Support ProductImageUpload passing either a File/Blob or an object/URL
     if (file instanceof File || file instanceof Blob) {
       setImageFile(file)
     } else if (typeof file === 'string') {
@@ -1322,6 +1378,8 @@ function AddProduct() {
               <option value="Fashion">Fashion</option>
               <option value="Home & Kitchen">Home & Kitchen</option>
               <option value="Books">Books</option>
+              <option value="Sports">Sports</option>
+              <option value="Beauty">Beauty</option>
               <option value="Accessories">Accessories</option>
               <option value="Other">Other</option>
             </select>
@@ -1398,124 +1456,175 @@ function AddProduct() {
 }
 
 // ==========================================
-// CONSUMER STOREFRONT COMPONENTS.
+// CONSUMER STOREFRONT COMPONENTS (FLIPKART-STYLE)
 // ==========================================
 
 function StorefrontLayout() {
   const { totalItems, toggleCart } = useCart()
   const { user, logout } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [searchQuery, setSearchQuery] = useState('')
+
+  function handleHeaderSearchSubmit(e) {
+    e.preventDefault()
+    if (location.pathname !== '/') {
+      navigate('/')
+    }
+  }
 
   return (
     <div className="storefront-layout">
-      {/* Store Header */}
-      <header className="store-header">
-        <div className="store-brand">
-          <Link to="/">Axlero<span>.</span> Store</Link>
-        </div>
+      {/* Flipkart-Style Sticky Primary Header */}
+      <header className="fk-header">
+        <div className="fk-header-inner">
+          {/* Brand Logo + Explore Plus tagline */}
+          <Link to="/" className="fk-logo" onClick={() => setSearchQuery('')}>
+            <span className="fk-logo-main">Axlero</span>
+            <span className="fk-logo-sub">
+              Explore <em>Plus</em> ✦
+            </span>
+          </Link>
 
-        <div className="store-nav-links">
-          <NavLink to="/" end className={({ isActive }) => isActive ? 'store-link active' : 'store-link'}>
-            Catalog
-          </NavLink>
-        </div>
+          {/* Integrated Marketplace Search Bar */}
+          <form className="fk-search-form" onSubmit={handleHeaderSearchSubmit}>
+            <input
+              type="text"
+              className="fk-search-input"
+              placeholder="Search for products, brands and more..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                if (location.pathname !== '/') navigate('/')
+              }}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="fk-search-clear"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+              >
+                ✕
+              </button>
+            )}
+            <button type="submit" className="fk-search-btn" aria-label="Search">
+              🔍
+            </button>
+          </form>
 
-        <div className="store-actions" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {/* Admin Control Center Link */}
-          {user?.role === 'admin' && (
-            <Link
-              to="/admin/dashboard"
-              className="vendor-switch-btn"
-              style={{ background: '#ef4444', borderColor: '#dc2626' }}
-            >
-              🛡️ Admin Portal
-            </Link>
-          )}
-
-          {/* Vendor Portal Link */}
-          {(user?.role === 'vendor' || user?.role === 'admin') && (
-            <Link to="/vendor/dashboard" className="vendor-switch-btn">
-              💼 Vendor Portal
-            </Link>
-          )}
-
-          {/* Affichage dynamique Connexion / Utilisateur */}
-          {user ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '14px', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                Hello, {user.name}
-                <span style={{
-                  fontSize: '10px',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  padding: '2px 6px',
-                  borderRadius: '10px',
-                  background: user.role === 'admin' ? '#fee2e2' : user.role === 'vendor' ? '#fef3c7' : '#e0e7ff',
-                  color: user.role === 'admin' ? '#991b1b' : user.role === 'vendor' ? '#92400e' : '#3730a3',
-                }}>
+          {/* Right Action Controls */}
+          <div className="fk-header-actions">
+            {user ? (
+              <div className="fk-user-pill">
+                <span className="fk-user-name">
+                  Hi, {user.name?.split(' ')[0] || 'Shopper'}
+                </span>
+                <span className={`fk-role-chip ${user.role}`}>
                   {user.role}
                 </span>
-              </span>
-              <button
-                onClick={logout}
-                className="secondary-btn sm"
-                style={{ cursor: 'pointer', padding: '6px 12px' }}
-              >
-                Logout
-              </button>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Link to="/login" className="secondary-btn sm" style={{ textDecoration: 'none', padding: '6px 12px' }}>
-                Login
-              </Link>
-              <Link to="/register" className="primary-btn sm" style={{ textDecoration: 'none', padding: '6px 12px' }}>
-                Register
-              </Link>
-            </div>
-          )}
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="fk-header-ghost-btn"
+                >
+                  Logout
+                </button>
+              </div>
+            ) : (
+              <div className="fk-auth-group">
+                <Link to="/login" className="fk-login-btn">
+                  Login
+                </Link>
+                <Link to="/register" className="fk-register-link">
+                  Sign Up
+                </Link>
+              </div>
+            )}
 
-          <button
-            type="button"
-            className="cart-badge-wrapper"
-            onClick={toggleCart}
-            aria-label={`Shopping cart with ${totalItems} items`}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'inherit',
-              font: 'inherit',
-              display: 'inline-flex',
-              alignItems: 'center',
-            }}
-          >
-            🛒 <span className="cart-count">{totalItems}</span>
-          </button>
+            {(user?.role === 'vendor' || user?.role === 'admin') && (
+              <Link to="/vendor/dashboard" className="fk-seller-link">
+                🏪 Seller Hub
+              </Link>
+            )}
+
+            {user?.role === 'admin' && (
+              <Link to="/admin/dashboard" className="fk-admin-link">
+                🛡️ Admin
+              </Link>
+            )}
+
+            <button
+              type="button"
+              className="fk-cart-btn"
+              onClick={toggleCart}
+              aria-label={`Shopping cart with ${totalItems} items`}
+            >
+              <span className="fk-cart-icon">🛒</span>
+              <span className="fk-cart-label">Cart</span>
+              {totalItems > 0 && <span className="fk-cart-badge">{totalItems}</span>}
+            </button>
+          </div>
         </div>
       </header>
 
       {/* Main Storefront Content */}
       <main className="store-main">
         <Routes>
-          <Route path="/" element={<ProductCatalog />} />
+          <Route
+            path="/"
+            element={
+              <ProductCatalog
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+              />
+            }
+          />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
         </Routes>
       </main>
 
-      {/* Store Footer */}
-      <footer className="store-footer">
-        <p>© 2026 Axlero E-Commerce Platform. All rights reserved.</p>
+      {/* Multi-Column Marketplace Footer */}
+      <footer className="fk-footer">
+        <div className="fk-footer-grid">
+          <div>
+            <h4>ABOUT AXLERO</h4>
+            <p>
+              India’s modern multi-vendor marketplace connecting verified sellers directly with shoppers nationwide.
+            </p>
+          </div>
+          <div>
+            <h4>HELP & POLICIES</h4>
+            <ul>
+              <li>Payments & Security</li>
+              <li>Shipping & Fast Delivery</li>
+              <li>7-Day Easy Returns</li>
+            </ul>
+          </div>
+          <div>
+            <h4>TRUSTED MARKETPLACE</h4>
+            <ul>
+              <li>100% Genuine Products</li>
+              <li>Verified Vendor Network</li>
+              <li>24×7 Customer Support</li>
+            </ul>
+          </div>
+        </div>
+        <div className="fk-footer-bottom">
+          <span>🛡️ Secure Checkout</span>
+          <span>🚚 Free Delivery on ₹999+</span>
+          <span>© 2026 Axlero E-Commerce Platform. All rights reserved.</span>
+        </div>
       </footer>
     </div>
   )
 }
 
-function ProductCatalog() {
+function ProductCatalog({ searchQuery, setSearchQuery }) {
   const { addToCart, openCart } = useCart()
 
   // Advanced Filtering States
-  const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [priceRange, setPriceRange] = useState([0, 10000])
   const [inStockOnly, setInStockOnly] = useState(false)
@@ -1523,9 +1632,21 @@ function ProductCatalog() {
   const [sortBy, setSortBy] = useState('featured')
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false)
 
+  // Dynamic UI States
+  const [activeSlide, setActiveSlide] = useState(0)
+  const [quickViewProduct, setQuickViewProduct] = useState(null)
+
   // Live Database State
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
+
+  // Auto-rotate hero carousel every 5 seconds
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % PROMO_BANNERS.length)
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     let isMounted = true
@@ -1576,7 +1697,16 @@ function ProductCatalog() {
   }, [])
 
   const categories = useMemo(() => {
-    const defaultCategories = ['All', 'Electronics', 'Fashion', 'Home & Kitchen', 'Books', 'Accessories']
+    const defaultCategories = [
+      'All',
+      'Electronics',
+      'Fashion',
+      'Home & Kitchen',
+      'Books',
+      'Sports',
+      'Beauty',
+      'Accessories',
+    ]
     const productCategories = products.map((p) => p.category).filter(Boolean)
     return Array.from(new Set([...defaultCategories, ...productCategories]))
   }, [products])
@@ -1595,6 +1725,13 @@ function ProductCatalog() {
     return products.filter((p) => p.stock > 0).length
   }, [products])
 
+  // Top-rated in-stock items for the "Deals of the Day" horizontal strip
+  const topDeals = useMemo(() => {
+    return [...products]
+      .filter((p) => p.stock > 0 && (p.rating || 0) >= 4.6)
+      .slice(0, 8)
+  }, [products])
+
   const filteredAndSortedProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
 
@@ -1602,7 +1739,8 @@ function ProductCatalog() {
       const matchesSearch =
         !q ||
         product.name.toLowerCase().includes(q) ||
-        (product.description && product.description.toLowerCase().includes(q))
+        (product.description && product.description.toLowerCase().includes(q)) ||
+        (product.category && product.category.toLowerCase().includes(q))
       const matchesCategory =
         selectedCategory === 'All' || product.category === selectedCategory
       const matchesPrice =
@@ -1661,29 +1799,161 @@ function ProductCatalog() {
     setSortBy('featured')
   }
 
-  function handleAddToCart(product) {
+  function handleAddToCart(product, openDrawer = true) {
     if (product.stock === 0) return
     addToCart(product, 1)
-    openCart()
+    if (openDrawer) openCart()
   }
+
+  const currentBanner = PROMO_BANNERS[activeSlide]
 
   return (
     <div className="catalog-container">
-      <div className="store-hero">
-        <h1>Discover Amazing Products</h1>
-        <p>Shop top-quality items from verified vendors across India.</p>
+      {/* 1. Visual Category Icon Ribbon (Flipkart Top Strip) */}
+      <nav className="fk-category-strip" aria-label="Product categories">
+        {categories.map((cat) => {
+          const visual = CATEGORY_VISUALS[cat] || { icon: '🏷️', label: cat }
+          const isActive = selectedCategory === cat
+          return (
+            <button
+              key={cat}
+              type="button"
+              className={`fk-cat-item ${isActive ? 'active' : ''}`}
+              onClick={() => setSelectedCategory(cat)}
+            >
+              <span className="fk-cat-icon">{visual.icon}</span>
+              <span className="fk-cat-label">{visual.label}</span>
+              {typeof categoryCounts[cat] === 'number' && (
+                <span className="fk-cat-count">{categoryCounts[cat]}</span>
+              )}
+            </button>
+          )
+        })}
+      </nav>
 
-        <div className="search-filter-bar">
-          <input
-            type="text"
-            placeholder="Search products by title, keyword, or specs..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="search-input"
-          />
-        </div>
-      </div>
+      {/* 2. Interactive Promotional Banner Carousel (Hidden when actively filtering) */}
+      {!hasActiveFilters && (
+        <section
+          className="fk-hero-carousel"
+          style={{ background: currentBanner.gradient }}
+        >
+          <button
+            type="button"
+            className="fk-carousel-arrow left"
+            onClick={() =>
+              setActiveSlide((prev) => (prev - 1 + PROMO_BANNERS.length) % PROMO_BANNERS.length)
+            }
+            aria-label="Previous banner"
+          >
+            ‹
+          </button>
 
+          <div className="fk-hero-content">
+            <span
+              className="fk-hero-badge"
+              style={{ color: currentBanner.accent }}
+            >
+              {currentBanner.badge}
+            </span>
+            <h1>{currentBanner.title}</h1>
+            <p>{currentBanner.subtitle}</p>
+            <div className="fk-hero-actions">
+              <button
+                type="button"
+                className="fk-hero-cta"
+                onClick={() => setSelectedCategory(currentBanner.category)}
+              >
+                {currentBanner.cta} →
+              </button>
+              <button
+                type="button"
+                className="fk-hero-secondary"
+                onClick={() => {
+                  setInStockOnly(true)
+                  setSortBy('rating-desc')
+                }}
+              >
+                Top Rated Deals
+              </button>
+            </div>
+          </div>
+
+          <div className="fk-hero-visual">
+            <img
+              src={currentBanner.image}
+              alt={currentBanner.title}
+              onError={handleImageError}
+            />
+          </div>
+
+          <button
+            type="button"
+            className="fk-carousel-arrow right"
+            onClick={() => setActiveSlide((prev) => (prev + 1) % PROMO_BANNERS.length)}
+            aria-label="Next banner"
+          >
+            ›
+          </button>
+
+          <div className="fk-carousel-dots">
+            {PROMO_BANNERS.map((banner, idx) => (
+              <button
+                key={banner.id}
+                type="button"
+                className={`fk-dot ${idx === activeSlide ? 'active' : ''}`}
+                onClick={() => setActiveSlide(idx)}
+                aria-label={`Slide ${idx + 1}`}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 3. Deals of the Day Horizontal Strip */}
+      {!hasActiveFilters && topDeals.length > 0 && (
+        <section className="fk-deals-section">
+          <div className="fk-deals-header">
+            <div className="fk-deals-title-group">
+              <h2>⚡ Deals of the Day</h2>
+              <span className="fk-deals-timer">Limited Time Offers</span>
+            </div>
+            <button
+              type="button"
+              className="fk-view-all-btn"
+              onClick={() => setSortBy('rating-desc')}
+            >
+              VIEW ALL
+            </button>
+          </div>
+
+          <div className="fk-deals-scroller">
+            {topDeals.map((deal) => {
+              const dealId = deal._id || deal.id
+              const { price, discountPct } = getPricingMeta(deal)
+              return (
+                <div
+                  key={dealId}
+                  className="fk-deal-card"
+                  onClick={() => setQuickViewProduct(deal)}
+                >
+                  <div className="fk-deal-img-box">
+                    <img
+                      src={resolveImageSrc(deal.image || deal.imageUrl)}
+                      alt={deal.name}
+                      onError={handleImageError}
+                    />
+                  </div>
+                  <div className="fk-deal-name">{deal.name}</div>
+                  <div className="fk-deal-offer">Min. {discountPct}% Off</div>
+                  <div className="fk-deal-price">₹{price.toLocaleString('en-IN')}</div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 4. Main Marketplace Split View (Sidebar Filters + Product Grid) */}
       <div className="catalog-layout">
         <FilterSidebar
           categories={categories}
@@ -1705,40 +1975,44 @@ function ProductCatalog() {
         />
 
         <div className="catalog-main-area">
-          <div className="catalog-control-bar">
-            <div className="catalog-results-count">
-              Showing <strong>{filteredAndSortedProducts.length}</strong> of{' '}
-              {products.length} products
-            </div>
-
-            <div className="catalog-controls-right">
+          {/* Flipkart-Style Sort Tabs & Control Bar */}
+          <div className="fk-sort-bar">
+            <div className="fk-sort-left">
               <button
                 type="button"
                 className="mobile-filter-trigger"
                 onClick={() => setIsMobileDrawerOpen(true)}
               >
-                <span> Filters</span>
+                <span>⚙️ Filters</span>
                 {activeFilterCount > 0 && (
                   <span className="mobile-filter-badge">{activeFilterCount}</span>
                 )}
               </button>
 
-              <div className="sort-select-wrapper">
-                <label htmlFor="sortSelect">Sort by:</label>
-                <select
-                  id="sortSelect"
-                  className="sort-select"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
+              <span className="fk-results-summary">
+                <strong>{selectedCategory === 'All' ? 'All Products' : selectedCategory}</strong>{' '}
+                (Showing {filteredAndSortedProducts.length} of {products.length} items)
+              </span>
+            </div>
+
+            <div className="fk-sort-tabs">
+              <span className="fk-sort-label">Sort By</span>
+              {[
+                { key: 'featured', label: 'Popularity' },
+                { key: 'rating-desc', label: 'Top Rated' },
+                { key: 'price-asc', label: 'Price -- Low to High' },
+                { key: 'price-desc', label: 'Price -- High to Low' },
+                { key: 'name-asc', label: 'A to Z' },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  className={`fk-sort-tab ${sortBy === tab.key ? 'active' : ''}`}
+                  onClick={() => setSortBy(tab.key)}
                 >
-                  <option value="featured">Featured</option>
-                  <option value="price-asc">Price: Low to High</option>
-                  <option value="price-desc">Price: High to Low</option>
-                  <option value="rating-desc">Rating: High to Low</option>
-                  <option value="name-asc">Name: A to Z</option>
-                  <option value="name-desc">Name: Z to A</option>
-                </select>
-              </div>
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -1761,63 +2035,97 @@ function ProductCatalog() {
             {loading ? (
               <div className="catalog-loading">
                 <div className="spinner"></div>
-                <p>Loading products...</p>
+                <p>Loading best deals for you...</p>
               </div>
             ) : filteredAndSortedProducts.length > 0 ? (
               filteredAndSortedProducts.map((product) => {
                 const productId = product._id || product.id
                 const isOutOfStock = product.stock === 0
                 const isLowStock = product.stock > 0 && product.stock <= 5
+                const { price, mrp, discountPct } = getPricingMeta(product)
 
                 return (
                   <div
                     key={productId}
-                    className={`product-card ${isOutOfStock ? 'is-out-of-stock' : ''}`}
+                    className={`fk-product-card ${isOutOfStock ? 'is-out-of-stock' : ''}`}
                   >
-                    <div className="product-card-img-wrapper">
+                    <div
+                      className="fk-product-img-box"
+                      onClick={() => setQuickViewProduct(product)}
+                    >
                       <img
                         src={resolveImageSrc(product.image || product.imageUrl)}
                         alt={product.name}
                         onError={handleImageError}
                       />
-                      <span className="product-category-tag">{product.category}</span>
+                      <span className="fk-category-chip">{product.category}</span>
+                      {isLowStock && (
+                        <span className="fk-urgency-tag">Only {product.stock} left!</span>
+                      )}
+                      {isOutOfStock && (
+                        <div className="fk-soldout-overlay">OUT OF STOCK</div>
+                      )}
+                      <button
+                        type="button"
+                        className="fk-quickview-trigger"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setQuickViewProduct(product)
+                        }}
+                      >
+                        Quick View
+                      </button>
                     </div>
 
-                    <div className="product-card-body">
-                      <div className="product-meta-row">
-                        <span className="product-rating-badge">
-                          ★ {product.rating ? product.rating.toFixed(1) : '4.5'}
+                    <div className="fk-product-body">
+                      <h3
+                        className="fk-product-title"
+                        onClick={() => setQuickViewProduct(product)}
+                      >
+                        {product.name}
+                      </h3>
+
+                      <div className="fk-rating-row">
+                        <span className="fk-rating-pill">
+                          {product.rating ? product.rating.toFixed(1) : '4.5'} ★
                         </span>
-                        <span
-                          className={`product-stock-tag ${isOutOfStock
-                            ? 'out-of-stock'
-                            : isLowStock
-                              ? 'low-stock'
-                              : 'in-stock'
-                            }`}
-                        >
-                          {isOutOfStock
-                            ? 'Out of Stock'
-                            : isLowStock
-                              ? `Only ${product.stock} left`
-                              : 'In Stock'}
+                        <span className="fk-assured-badge">
+                          <span>✦</span> Assured
                         </span>
                       </div>
 
-                      <h3>{product.name}</h3>
-                      <p className="product-desc">{product.description}</p>
+                      <p className="fk-product-desc">{product.description}</p>
 
-                      <div className="product-card-footer">
-                        <span className="product-price">
-                          ₹{product.price.toLocaleString('en-IN')}
+                      <div className="fk-price-row">
+                        <span className="fk-price-current">
+                          ₹{price.toLocaleString('en-IN')}
                         </span>
+                        <span className="fk-price-mrp">
+                          ₹{mrp.toLocaleString('en-IN')}
+                        </span>
+                        <span className="fk-price-off">{discountPct}% off</span>
+                      </div>
+
+                      <div className="fk-delivery-note">
+                        {price >= 999 ? 'Free delivery' : 'Delivery ₹40 • Free over ₹999'}
+                      </div>
+
+                      <div className="fk-card-actions">
                         <button
                           type="button"
-                          className="primary-btn sm"
-                          onClick={() => handleAddToCart(product)}
+                          className="fk-btn-cart"
+                          onClick={() => handleAddToCart(product, false)}
                           disabled={isOutOfStock}
                         >
-                          {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
+                          🛒 Add to Cart
+                        </button>
+                        <button
+                          type="button"
+                          className="fk-btn-buy"
+                          onClick={() => handleAddToCart(product, true)}
+                          disabled={isOutOfStock}
+                        >
+                          ⚡ Buy Now
                         </button>
                       </div>
                     </div>
@@ -1826,26 +2134,117 @@ function ProductCatalog() {
               })
             ) : (
               <div className="no-products">
-                <div style={{ fontSize: '36px', marginBottom: '12px' }}>🔍</div>
-                <h3>No matching products found</h3>
-                <p>Try adjusting your category, price range, or search criteria.</p>
+                <div style={{ fontSize: '42px', marginBottom: '12px' }}>🔍</div>
+                <h3>Sorry, no results found!</h3>
+                <p>Please check the spelling or try searching for something else.</p>
                 <button
                   type="button"
                   className="primary-btn sm"
                   style={{ marginTop: '16px' }}
                   onClick={handleResetAll}
                 >
-                  Reset all filters
+                  Reset All Filters
                 </button>
               </div>
             )}
           </div>
         </div>
       </div>
+
+      {/* Quick-View Product Modal */}
+      {quickViewProduct && (() => {
+        const { price, mrp, discountPct } = getPricingMeta(quickViewProduct)
+        const isOut = quickViewProduct.stock === 0
+        return (
+          <div
+            className="fk-modal-backdrop"
+            onClick={() => setQuickViewProduct(null)}
+          >
+            <div
+              className="fk-modal-card"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="fk-modal-close"
+                onClick={() => setQuickViewProduct(null)}
+                aria-label="Close modal"
+              >
+                ✕
+              </button>
+
+              <div className="fk-modal-grid">
+                <div className="fk-modal-img-wrap">
+                  <img
+                    src={resolveImageSrc(quickViewProduct.image || quickViewProduct.imageUrl)}
+                    alt={quickViewProduct.name}
+                    onError={handleImageError}
+                  />
+                </div>
+
+                <div className="fk-modal-details">
+                  <span className="fk-modal-cat">{quickViewProduct.category}</span>
+                  <h2>{quickViewProduct.name}</h2>
+
+                  <div className="fk-rating-row" style={{ marginBottom: '14px' }}>
+                    <span className="fk-rating-pill">
+                      {quickViewProduct.rating ? quickViewProduct.rating.toFixed(1) : '4.5'} ★
+                    </span>
+                    <span className="fk-assured-badge">
+                      <span>✦</span> Axlero Assured
+                    </span>
+                    <span style={{ fontSize: '12.5px', color: isOut ? '#dc2626' : '#059669', fontWeight: 600 }}>
+                      {isOut ? '• Out of Stock' : `• In Stock (${quickViewProduct.stock} units)`}
+                    </span>
+                  </div>
+
+                  <div className="fk-modal-price-box">
+                    <span className="fk-modal-price">₹{price.toLocaleString('en-IN')}</span>
+                    <span className="fk-price-mrp">₹{mrp.toLocaleString('en-IN')}</span>
+                    <span className="fk-price-off">{discountPct}% off</span>
+                  </div>
+
+                  <p className="fk-modal-desc">{quickViewProduct.description}</p>
+
+                  <ul className="fk-modal-perks">
+                    <li>🚚 {price >= 999 ? 'Eligible for FREE Fast Delivery' : 'Free Delivery on orders above ₹999'}</li>
+                    <li>🔄 7-Day Replacement Policy</li>
+                    <li>🛡️ Verified Seller & Secure Payment</li>
+                  </ul>
+
+                  <div className="fk-modal-actions">
+                    <button
+                      type="button"
+                      className="fk-btn-cart lg"
+                      disabled={isOut}
+                      onClick={() => {
+                        handleAddToCart(quickViewProduct, false)
+                        setQuickViewProduct(null)
+                      }}
+                    >
+                      🛒 ADD TO CART
+                    </button>
+                    <button
+                      type="button"
+                      className="fk-btn-buy lg"
+                      disabled={isOut}
+                      onClick={() => {
+                        handleAddToCart(quickViewProduct, true)
+                        setQuickViewProduct(null)
+                      }}
+                    >
+                      ⚡ BUY NOW
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }
-
 
 // ==========================================
 // ROOT APP COMPONENT
