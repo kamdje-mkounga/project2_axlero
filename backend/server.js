@@ -1,3 +1,4 @@
+
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
@@ -13,8 +14,25 @@ const app = express();
 // Connect Database
 connectDB();
 
+// Allowed frontend origins
+const allowedOrigins = [
+    'http://localhost:5173',
+    'https://axlero-shop.onrender.app'
+];
+
 // Middleware
-app.use(cors());
+app.use(cors({
+    origin: function (origin, callback) {
+        // Allow requests without an Origin header (e.g. Postman)
+        if (!origin || allowedOrigins.includes(origin)) {
+            return callback(null, true);
+        }
+
+        return callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true
+}));
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -30,10 +48,12 @@ app.get('/', (req, res) => {
     res.send('Axlero Backend API is running...');
 });
 
-// Global Error Handler (prevents server crashes / 502 Bad Gateway and always returns JSON)
+// Global Error Handler
 app.use((err, req, res, next) => {
     console.error('Unhandled Backend Error:', err);
+
     const statusCode = err.status || err.statusCode || 500;
+
     res.status(statusCode).json({
         error: err.message || 'Internal Server Error',
     });
