@@ -52,7 +52,7 @@ function ProductImageUpload({ onImageSelect }) {
           />
         ) : (
           <>
-            <span>📷</span>
+
             <p>Click here to upload product image</p>
             <small>PNG, JPG or other image formats (Max 5 MB)</small>
           </>
