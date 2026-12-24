@@ -54,7 +54,7 @@ function ProductImageUpload({ onImageSelect }) {
           <>
 
             <p>Click here to upload product image</p>
-            <small>PNG, JPG or other image formats</small>
+
           </>
         )}
       </label>
