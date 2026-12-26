@@ -70,7 +70,7 @@ function ProductImageUpload({ onImageSelect }) {
 
       {preview && (
         <button type="button" className="secondary-btn" onClick={removeImage}>
-          Remove Image
+          Remove Images
         </button>
       )}
     </div>
