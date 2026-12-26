@@ -54,7 +54,7 @@ function ProductImageUpload({ onImageSelect }) {
           <>
 
             <p>Click here to upload product image</p>
-            <small>PNG, JPG or other image formats (Max 5 MB)</small>
+
           </>
         )}
       </label>
@@ -70,7 +70,7 @@ function ProductImageUpload({ onImageSelect }) {
 
       {preview && (
         <button type="button" className="secondary-btn" onClick={removeImage}>
-          Remove Image
+          Remove Images
         </button>
       )}
     </div>
