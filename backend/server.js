@@ -1,4 +1,3 @@
-
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
@@ -17,11 +16,11 @@ connectDB();
 // Allowed frontend origins
 const allowedOrigins = [
     'http://localhost:5173',
-    'https://axlero-shop.onrender.app'
+    'https://axleroshop.vercel.app',
 ];
 
 // Middleware
-app.use(cors({
+const corsOptions = {
     origin: function (origin, callback) {
         // Allow requests without an Origin header (e.g. Postman)
         if (!origin || allowedOrigins.includes(origin)) {
@@ -30,8 +29,13 @@ app.use(cors({
 
         return callback(new Error('Not allowed by CORS'));
     },
-    credentials: true
-}));
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
