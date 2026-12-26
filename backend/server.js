@@ -13,7 +13,7 @@ const app = express();
 // Connect Database
 connectDB();
 
-// Allowed frontend origins
+
 const allowedOrigins = [
     'http://localhost:5173',
     'https://axleroshop.vercel.app',
